@@ -1,0 +1,43 @@
+# Default configuration for RAG Binary Quantization system
+
+embedding:
+  model_name: "nomic-ai/nomic-embed-text-v1.5"
+  batch_size: 32
+  cache_dir: "./hf_cache"
+  trust_remote_code: true
+
+vector_store:
+  qdrant_url: "http://localhost:6333"
+  use_grpc: true
+  vector_dim: 768
+  distance_metric: "DOT"
+  on_disk: true
+  default_segment_number: 5
+  indexing_threshold: 20000
+  ingest_batch_size: 512
+  standard_collection_name: "squad_collection"
+  bq_collection_name: "squad_collection_bq"
+
+retriever:
+  top_k: 5
+  search_timeout: 1000
+  quantization_rescore: true
+  quantization_oversampling: 2.0
+
+llm:
+  model_name: "llama3.2:1b"
+  base_url: "http://localhost:11434"
+  request_timeout: 120.0
+
+data:
+  dataset_name: "squad"
+  dataset_split: "train"
+  cache_dir: "./data"
+  embeddings_cache_dir: "./data/embeddings"
+
+logging:
+  level: "INFO"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+
+performance:
+  enable_metrics: true

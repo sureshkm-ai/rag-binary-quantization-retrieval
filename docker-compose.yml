@@ -1,0 +1,145 @@
+version: '3.8'
+
+services:
+  # Qdrant Vector Database
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: rag-qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_storage:/qdrant/storage
+    environment:
+      - QDRANT__SERVICE__GRPC_PORT=6334
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:6333/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - rag-network
+    restart: unless-stopped
+
+  # Ollama LLM Service
+  # Note: Ollama in Docker requires GPU support (NVIDIA runtime)
+  # For CPU-only, run Ollama locally instead
+  ollama:
+    image: ollama/ollama:latest
+    container_name: rag-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0:11434
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11434"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - rag-network
+    restart: unless-stopped
+    # Uncomment for GPU support (requires nvidia-docker)
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+
+  # RAG Application (Development)
+  rag-app-dev:
+    build:
+      context: .
+      target: development
+      dockerfile: Dockerfile
+    container_name: rag-app-dev
+    profiles: ["dev"]
+    volumes:
+      - .:/app
+      - hf_cache:/app/hf_cache
+      - rag_data:/app/data
+      - ./logs:/app/logs
+    environment:
+      - QDRANT_URL=http://qdrant:6333
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - LOG_LEVEL=DEBUG
+      - EMBEDDING_CACHE_DIR=/app/hf_cache
+    depends_on:
+      qdrant:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    networks:
+      - rag-network
+    stdin_open: true
+    tty: true
+    command: ["tail", "-f", "/dev/null"]  # Keep container running
+
+  # RAG Application (Production)
+  rag-app:
+    build:
+      context: .
+      target: production
+      dockerfile: Dockerfile
+    container_name: rag-app
+    profiles: ["prod"]
+    volumes:
+      - hf_cache:/app/hf_cache
+      - rag_data:/app/data
+      - ./logs:/app/logs
+    environment:
+      - QDRANT_URL=http://qdrant:6333
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - LOG_LEVEL=INFO
+      - EMBEDDING_CACHE_DIR=/app/hf_cache
+    depends_on:
+      qdrant:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    networks:
+      - rag-network
+    stdin_open: true
+    tty: true
+    restart: unless-stopped
+
+  # Index Builder Service (for building indexes)
+  rag-builder:
+    build:
+      context: .
+      target: builder
+      dockerfile: Dockerfile
+    container_name: rag-builder
+    profiles: ["builder"]
+    volumes:
+      - hf_cache:/app/hf_cache
+      - rag_data:/app/data
+      - ./logs:/app/logs
+    environment:
+      - QDRANT_URL=http://qdrant:6333
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - LOG_LEVEL=INFO
+      - EMBEDDING_CACHE_DIR=/app/hf_cache
+    depends_on:
+      qdrant:
+        condition: service_healthy
+    networks:
+      - rag-network
+
+networks:
+  rag-network:
+    driver: bridge
+
+volumes:
+  qdrant_storage:
+    driver: local
+  ollama_models:
+    driver: local
+  hf_cache:
+    driver: local
+  rag_data:
+    driver: local
