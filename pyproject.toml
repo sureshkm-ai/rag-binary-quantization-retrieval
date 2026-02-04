@@ -1,0 +1,77 @@
+[tool.poetry]
+name = "rag-binary-quantization"
+version = "0.1.0"
+description = "Production-ready RAG system comparing standard vector search with binary quantization"
+authors = ["Your Name <your.email@example.com>"]
+readme = "README.md"
+packages = [{include = "rag_bq", from = "src"}]
+
+[tool.poetry.dependencies]
+python = "^3.10"
+datasets = "^2.14.0"
+llama-index-core = "^0.10.0"
+llama-index-embeddings-huggingface = "^0.1.0"
+llama-index-llms-ollama = "^0.1.0"
+qdrant-client = "^1.7.0"
+tqdm = "^4.66.0"
+pydantic = "^2.5.0"
+pydantic-settings = "^2.1.0"
+python-dotenv = "^1.0.0"
+pyyaml = "^6.0"
+torch = "^2.1.0"
+transformers = "^4.35.0"
+sentence-transformers = "^2.2.0"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^7.4.0"
+pytest-cov = "^4.1.0"
+pytest-mock = "^3.12.0"
+black = "^23.12.0"
+ruff = "^0.1.0"
+mypy = "^1.7.0"
+
+[tool.poetry.scripts]
+# Data setup
+setup-data = "scripts.setup_data:main"
+
+# Index building
+build-standard = "scripts.build_indexes:build_standard"
+build-bq = "scripts.build_indexes:build_bq"
+build-all = "scripts.build_indexes:build_all"
+
+# Query commands
+query-standard = "scripts.run_comparison:query_standard_cli"
+query-bq = "scripts.run_comparison:query_bq_cli"
+query-compare = "scripts.run_comparison:query_compare_cli"
+
+# Benchmarking
+benchmark = "scripts.run_comparison:benchmark_cli"
+
+# Interactive mode
+rag-interactive = "scripts.interactive_query:main"
+
+[tool.black]
+line-length = 100
+target-version = ['py310']
+include = '\.pyi?$'
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.mypy]
+python_version = "3.10"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = "test_*.py"
+python_classes = "Test*"
+python_functions = "test_*"
+addopts = "-v --cov=src/rag_bq --cov-report=term-missing"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
